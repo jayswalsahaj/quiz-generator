@@ -14,10 +14,25 @@ const withKey = (question) => ({ ...question, key: ++lastKey })
 const blankQuestion = () =>
   withKey({ question: '', options: ['', '', '', ''], answerIndex: null, explanation: '' })
 
+const isText = (value) => typeof value === 'string'
+
+// Checks everything this page reads, because a missing field would crash it
+const isDraft = (draft) =>
+  isText(draft?.title) &&
+  Array.isArray(draft.questions) &&
+  draft.questions.every(
+    (q) =>
+      isText(q?.question) &&
+      isText(q.explanation) &&
+      Array.isArray(q.options) &&
+      q.options.length === 4 &&
+      q.options.every(isText),
+  )
+
 function loadDraft() {
   try {
     const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY))
-    return draft && { ...draft, questions: draft.questions.map(withKey) }
+    return isDraft(draft) ? { ...draft, questions: draft.questions.map(withKey) } : null
   } catch {
     return null // a damaged draft counts as no draft
   }
@@ -53,7 +68,12 @@ export default function Review() {
 
   // Save every edit, so a page refresh loses nothing
   useEffect(() => {
-    if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    if (!draft) return
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    } catch {
+      // Storage is full or blocked. Editing and publishing still work without the saved copy
+    }
   }, [draft])
 
   // Ignore the answer if the user leaves the page while publishing

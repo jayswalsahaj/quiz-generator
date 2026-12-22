@@ -77,7 +77,9 @@ async function askGemini(ai, request) {
     if (err.status === 429) {
       throw new HttpError(429, "Gemini free-tier limit reached, wait a minute and try again");
     }
-    console.error("Gemini request failed:", err.status ?? "", err.message);
+    // Some Google errors quote the API key (for example when it is suspended): keep it out of the log
+    const message = String(err.message).replaceAll(process.env.GEMINI_API_KEY, "[hidden key]");
+    console.error("Gemini request failed:", err.status ?? "", message);
     throw new HttpError(502, "Gemini could not be reached or refused the request, try again later");
   }
 }

@@ -100,6 +100,37 @@ test("bad Gemini output twice returns 502", async () => {
   expect(generateContent).toHaveBeenCalledTimes(2);
 });
 
+test("a failed Gemini request returns 502 and keeps the API key out of the log and the answer", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  generateContent.mockRejectedValue(
+    Object.assign(new Error("Consumer 'api_key:test-key' has been suspended"), { status: 403 }),
+  );
+
+  const res = await post({ url, count: 5 });
+
+  expect(res.status).toBe(502);
+  expect(log).toHaveBeenCalled();
+  expect(log.mock.calls.flat().join(" ")).not.toContain("test-key");
+  expect(res.text).not.toContain("test-key");
+});
+
+test("broken JSON returns 400 without repeating what was sent", async () => {
+  const res = await request(app)
+    .post("/api/generate")
+    .set("Content-Type", "application/json")
+    .send('{"text": my-private-text');
+
+  expect(res.status).toBe(400);
+  expect(res.body).toEqual({ error: "The request body is not valid JSON" });
+});
+
+test("a body over 1 MB returns 413 with a clear message", async () => {
+  const res = await post({ text: "x".repeat(1_100_000) });
+
+  expect(res.status).toBe(413);
+  expect(res.body.error).toMatch(/less than 1 MB/);
+});
+
 test("a Gemini rate limit returns 429", async () => {
   generateContent.mockRejectedValue(Object.assign(new Error("quota"), { status: 429 }));
 

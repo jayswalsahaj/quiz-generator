@@ -56,13 +56,8 @@ async function download(url) {
   }
 }
 
-export async function fetchArticle(url) {
-  if (!/^https?:$/.test(URL.parse(url)?.protocol ?? "")) {
-    throw new HttpError(400, "url must be a valid http or https link");
-  }
-
-  const { html, contentType, finalUrl } = await download(url);
-
+// Returns the title and readable text of a downloaded page
+function extractArticle({ html, contentType, finalUrl }) {
   // jsdom does not run the page's scripts by default. Passing the raw bytes and the
   // content type lets it pick the right character encoding. The empty VirtualConsole
   // keeps complaints about the page's CSS out of our log.
@@ -77,13 +72,32 @@ export async function fetchArticle(url) {
     // Read the title first: Readability changes the document while it works
     const pageTitle = document.title.trim();
     const article = new Readability(document).parse();
-    const text = (article?.textContent ?? "").replace(/\s+/g, " ").trim();
-
-    if (text.length < MIN_TEXT_LENGTH) {
-      throw new HttpError(422, `Could not find enough text on that page. ${PASTE_HINT}`);
-    }
-    return { title: article.title?.trim() || pageTitle || new URL(finalUrl).hostname, text };
+    return {
+      title: article?.title?.trim() || pageTitle || new URL(finalUrl).hostname,
+      text: (article?.textContent ?? "").replace(/\s+/g, " ").trim(),
+    };
   } finally {
     dom.window.close();
   }
+}
+
+export async function fetchArticle(url) {
+  if (!/^https?:$/.test(URL.parse(url)?.protocol ?? "")) {
+    throw new HttpError(400, "url must be a valid http or https link");
+  }
+
+  const page = await download(url);
+
+  let article;
+  try {
+    article = extractArticle(page);
+  } catch (err) {
+    // jsdom throws on some broken pages, for example one with a malformed Content-Type header
+    throw new HttpError(422, `Could not read that page. ${PASTE_HINT}`, { cause: err });
+  }
+
+  if (article.text.length < MIN_TEXT_LENGTH) {
+    throw new HttpError(422, `Could not find enough text on that page. ${PASTE_HINT}`);
+  }
+  return article;
 }

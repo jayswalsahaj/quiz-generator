@@ -19,8 +19,20 @@ export default function App() {
           <Route path="/review" element={<Review />} />
           <Route path="/quiz/:id" element={<TakeQuiz />} />
           <Route path="/quizzes" element={<Quizzes />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+    </>
+  )
+}
+
+function NotFound() {
+  return (
+    <>
+      <h1>Page not found</h1>
+      <p>
+        <Link to="/">Create a quiz</Link>
+      </p>
     </>
   )
 }

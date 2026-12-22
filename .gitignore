@@ -5,5 +5,9 @@ coverage/
 .env.*
 !.env.example
 secrets/
+# Google key files, in case one is saved outside secrets/
+*firebase-adminsdk*.json
+*firebase-sa*.json
+*service-account*.json
 *.log
 .DS_Store
