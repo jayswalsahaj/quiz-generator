@@ -226,15 +226,31 @@ fieldset:disabled {
   margin: 0;
 }
 
-input[type='radio'] {
+input[type='radio'],
+input[type='checkbox'] {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
   accent-color: var(--accent);
 }
 
+.question-type {
+  margin-left: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.add-question-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
 .actions {
   display: flex;
+  align-items: flex-start;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
@@ -297,8 +313,24 @@ fieldset.question legend {
   font-size: 2rem;
 }
 
-.question p {
+.question p,
+.answer {
   margin: 0.5rem 0 0;
+}
+
+.question .hint {
+  clear: both;
+  margin: 0;
+  color: var(--muted);
+}
+
+.answer ul {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.answer.right :is(span, li) {
+  font-weight: 600;
 }
 
 .verdict {

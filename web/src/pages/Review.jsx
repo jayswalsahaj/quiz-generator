@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { postJson } from '../api.js'
+import { QUESTION_TYPES, toggleIndex } from '../questionTypes.js'
 
 const DRAFT_KEY = 'quizDraft'
 // The API refuses anything above these limits
@@ -11,28 +12,37 @@ const MAX_QUESTIONS = 50
 let lastKey = 0
 const withKey = (question) => ({ ...question, key: ++lastKey })
 
-const blankQuestion = () =>
-  withKey({ question: '', options: ['', '', '', ''], answerIndex: null, explanation: '' })
+const blankQuestion = (type) =>
+  withKey({
+    type,
+    question: '',
+    options: type === 'truefalse' ? ['True', 'False'] : ['', '', '', ''],
+    ...(type === 'multi' ? { answerIndexes: [] } : { answerIndex: null }),
+    explanation: '',
+  })
+
+// A draft saved before there were question types holds only multiple-choice questions
+const withType = (question) => ({ type: 'mcq', ...question })
 
 const isText = (value) => typeof value === 'string'
 
 // Checks everything this page reads, because a missing field would crash it
 const isDraft = (draft) =>
-  isText(draft?.title) &&
-  Array.isArray(draft.questions) &&
-  draft.questions.every(
-    (q) =>
-      isText(q?.question) &&
-      isText(q.explanation) &&
-      Array.isArray(q.options) &&
-      q.options.length === 4 &&
-      q.options.every(isText),
-  )
+  isText(draft?.title) && Array.isArray(draft.questions) && draft.questions.every(isQuestion)
+
+const isQuestion = (q) =>
+  QUESTION_TYPES.some(({ value }) => value === (q?.type ?? 'mcq')) &&
+  isText(q?.question) &&
+  isText(q.explanation) &&
+  Array.isArray(q.options) &&
+  q.options.length === (q.type === 'truefalse' ? 2 : 4) &&
+  q.options.every(isText) &&
+  (q.type !== 'multi' || Array.isArray(q.answerIndexes))
 
 function loadDraft() {
   try {
     const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY))
-    return isDraft(draft) ? { ...draft, questions: draft.questions.map(withKey) } : null
+    return isDraft(draft) ? { ...draft, questions: draft.questions.map(withType).map(withKey) } : null
   } catch {
     return null // a damaged draft counts as no draft
   }
@@ -49,14 +59,27 @@ function findProblem({ title, questions }) {
   if (questions.length === 0) return 'Add at least one question.'
   if (questions.length > MAX_QUESTIONS) return `A quiz can have at most ${MAX_QUESTIONS} questions.`
 
-  for (const [i, { question, options, answerIndex, explanation }] of questions.entries()) {
+  for (const [i, q] of questions.entries()) {
+    const { type, question, options, answerIndex, answerIndexes, explanation } = q
     const name = `Question ${i + 1}`
     if (isBlank(question)) return `${name} has no question text.`
     if (options.some(isBlank)) return `${name} needs text in all 4 options.`
-    if (answerIndex === null) return `${name} has no correct answer selected.`
+    if (type === 'multi') {
+      if (answerIndexes.length < 2 || answerIndexes.length > 3) {
+        return `${name}: tick 2 or 3 correct answers.`
+      }
+    } else if (answerIndex === null) {
+      return `${name} has no correct answer selected.`
+    }
     if (isBlank(explanation)) return `${name} needs an explanation.`
   }
   return ''
+}
+
+// The key only matters to this page, so leave it out
+function toApiQuestion({ type, question, options, answerIndex, answerIndexes, explanation }) {
+  const answer = type === 'multi' ? { answerIndexes } : { answerIndex }
+  return { type, question, options, ...answer, explanation }
 }
 
 export default function Review() {
@@ -119,13 +142,7 @@ export default function Review() {
         {
           title,
           sourceUrl: draft.sourceUrl,
-          // The key only matters to this page, so leave it out
-          questions: questions.map(({ question, options, answerIndex, explanation }) => ({
-            question,
-            options,
-            answerIndex,
-            explanation,
-          })),
+          questions: questions.map(toApiQuestion),
         },
         controller.signal,
       )
@@ -163,13 +180,10 @@ export default function Review() {
         ))}
 
         <div className="actions">
-          <button
-            type="button"
+          <AddQuestion
             disabled={questions.length >= MAX_QUESTIONS}
-            onClick={() => updateDraft({ questions: [...questions, blankQuestion()] })}
-          >
-            Add question
-          </button>
+            onAdd={(type) => updateDraft({ questions: [...questions, blankQuestion(type)] })}
+          />
           <button type="button" className="primary" onClick={publish}>
             {publishing ? 'Publishing…' : 'Publish quiz'}
           </button>
@@ -185,13 +199,63 @@ export default function Review() {
   )
 }
 
+// A button that opens a small menu to pick the type of the new question
+function AddQuestion({ disabled, onAdd }) {
+  const [open, setOpen] = useState(false)
+  const toggle = useRef(null)
+
+  function close() {
+    setOpen(false)
+    toggle.current.focus() // the menu is about to disappear, so keep the keyboard's place
+  }
+
+  return (
+    <div
+      className="add-question"
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') close()
+      }}
+    >
+      <button
+        type="button"
+        ref={toggle}
+        disabled={disabled}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Add question {open ? '▴' : '▾'}
+      </button>
+      {open && (
+        <div className="add-question-menu" role="group" aria-label="Type of the new question">
+          {QUESTION_TYPES.map(({ value, label }) => (
+            <button
+              type="button"
+              key={value}
+              onClick={() => {
+                onAdd(value)
+                close()
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function QuestionEditor({ number, question, onChange, onDelete }) {
-  const { key, options, answerIndex, explanation } = question
+  const { key, type, options, answerIndex, answerIndexes, explanation } = question
+  const isMulti = type === 'multi'
+  const typeLabel = QUESTION_TYPES.find(({ value }) => value === type).label
 
   return (
     <section className="question" aria-label={`Question ${number}`}>
       <div className="question-header">
-        <h2>Question {number}</h2>
+        <h2>
+          Question {number} <span className="question-type">{typeLabel}</span>
+        </h2>
         <button type="button" aria-label={`Delete question ${number}`} onClick={onDelete}>
           Delete
         </button>
@@ -207,21 +271,29 @@ function QuestionEditor({ number, question, onChange, onDelete }) {
       </label>
 
       <fieldset className="options">
-        <legend>Options (select the correct one)</legend>
+        <legend>Options ({isMulti ? 'tick the 2 or 3 correct ones' : 'select the correct one'})</legend>
         {options.map((option, i) => (
           <div className="option" key={i}>
             <input
-              type="radio"
+              type={isMulti ? 'checkbox' : 'radio'}
               name={`answer-${key}`}
-              aria-label={`Option ${i + 1} is correct`}
-              checked={answerIndex === i}
-              onChange={() => onChange({ answerIndex: i })}
+              aria-label={type === 'truefalse' ? option : `Option ${i + 1} is correct`}
+              checked={isMulti ? answerIndexes.includes(i) : answerIndex === i}
+              onChange={() =>
+                onChange(
+                  isMulti ? { answerIndexes: toggleIndex(answerIndexes, i) } : { answerIndex: i },
+                )
+              }
             />
-            <input
-              aria-label={`Option ${i + 1}`}
-              value={option}
-              onChange={(event) => onChange({ options: options.with(i, event.target.value) })}
-            />
+            {type === 'truefalse' ? (
+              <span>{option}</span>
+            ) : (
+              <input
+                aria-label={`Option ${i + 1}`}
+                value={option}
+                onChange={(event) => onChange({ options: options.with(i, event.target.value) })}
+              />
+            )}
           </div>
         ))}
       </fieldset>

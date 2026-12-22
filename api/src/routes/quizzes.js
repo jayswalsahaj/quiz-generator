@@ -20,6 +20,27 @@ async function findQuiz(id) {
   return quiz;
 }
 
+// Marks one answer. The result names the right answer the same way the question stores it.
+function gradeAnswer(question, answer, i) {
+  const { type = "mcq", options, answerIndex, answerIndexes, explanation } = question;
+  const isMulti = type === "multi";
+  const picked = isMulti ? answer : [answer];
+
+  if (Array.isArray(answer) !== isMulti || picked.some((index) => index >= options.length)) {
+    const expected = isMulti ? "a list of option numbers" : "one option number";
+    throw new HttpError(400, `answers.${i}: must be ${expected} from 0 to ${options.length - 1}`);
+  }
+
+  if (isMulti) {
+    // Neither list repeats a number, so same length + all included = the same set
+    const correct =
+      picked.length === answerIndexes.length &&
+      picked.every((index) => answerIndexes.includes(index));
+    return { correct, answerIndexes, explanation };
+  }
+  return { correct: answer === answerIndex, answerIndex, explanation };
+}
+
 router.post("/", async (req, res) => {
   const id = await createQuiz(parseBody(createQuizSchema, req.body));
   res.status(201).json({ id });
@@ -34,7 +55,11 @@ router.get("/:id", async (req, res) => {
   const quiz = await findQuiz(req.params.id);
   res.json({
     ...quiz,
-    questions: quiz.questions.map(({ question, options }) => ({ question, options })),
+    questions: quiz.questions.map(({ type = "mcq", question, options }) => ({
+      type,
+      question,
+      options,
+    })),
   });
 });
 
@@ -45,15 +70,11 @@ router.post("/:id/submit", async (req, res) => {
   if (answers.length !== questions.length) {
     throw new HttpError(
       400,
-      `answers must have one number per question: expected ${questions.length}, got ${answers.length}`,
+      `answers must have one entry per question: expected ${questions.length}, got ${answers.length}`,
     );
   }
 
-  const results = questions.map(({ answerIndex, explanation }, i) => ({
-    correct: answers[i] === answerIndex,
-    answerIndex,
-    explanation,
-  }));
+  const results = questions.map((question, i) => gradeAnswer(question, answers[i], i));
   const score = results.filter((result) => result.correct).length;
   res.json({ score, total: questions.length, results });
 });

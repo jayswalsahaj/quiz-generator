@@ -2,7 +2,7 @@
 
 ## What this is
 A small full-stack app: paste a web link (or text) → the API extracts the article text → Gemini writes
-multiple-choice questions → the user reviews and edits them → publishes a quiz with a shareable link →
+multiple-choice, True/False and multi-select questions → the user reviews and edits them → publishes a quiz with a shareable link →
 anyone can take it and see a score. Runs on my Mac only (no hosting). Portfolio project in a public GitHub repo.
 
 ## Stack (do not swap any of these)
@@ -38,12 +38,18 @@ anyone can take it and see a score. Runs on my Mac only (no hosting). Portfolio 
 
 ## API contract
 - GET  /api/health → { ok: true }
-- POST /api/generate, body { url?, text?, count? (5–15, default 10) } → { title, sourceUrl, questions } (not saved)
+- POST /api/generate, body { url?, text?, count? (5–15, default 10),
+  types? (1–3 different ones of "mcq", "truefalse", "multi"; default ["mcq"]) } → { title, sourceUrl, questions } (not saved)
 - POST /api/quizzes, body { title, sourceUrl?, questions } → { id }
 - GET  /api/quizzes → latest 20 as [{ id, title, questionCount, createdAt }]
-- GET  /api/quizzes/:id → the quiz WITHOUT answerIndex and explanation
-- POST /api/quizzes/:id/submit, body { answers: number[] } → { score, total, results: [{ correct, answerIndex, explanation }] }
-- Question: { question: string, options: exactly 4 strings, answerIndex: 0–3, explanation: string }
+- GET  /api/quizzes/:id → the quiz WITHOUT answerIndex, answerIndexes and explanation (every question has its type)
+- POST /api/quizzes/:id/submit, body { answers } with one entry per question: a number for mcq and
+  truefalse, an array of different numbers for multi → { score, total, results: [{ correct, explanation, and
+  answerIndex (mcq, truefalse) or answerIndexes (multi) }] }. A multi answer is correct only if the set matches exactly
+- Question: { type, question: string, options, explanation: string } plus the answer, depending on type:
+  - "mcq": exactly 4 options, answerIndex 0–3. A question with no type is "mcq" (quizzes saved before types existed)
+  - "truefalse": options exactly ["True", "False"], answerIndex 0 or 1
+  - "multi": exactly 4 options, answerIndexes: 2 or 3 different numbers from 0–3
 - createdAt is returned as an ISO date string
 - Errors are JSON { error: "message" }: 400 bad input, 404 not found, 422 not enough text on the page,
   429 Gemini rate limit, 502 Gemini output unusable

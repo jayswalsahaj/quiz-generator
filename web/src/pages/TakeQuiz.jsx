@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getJson, postJson } from '../api.js'
+import { toggleIndex } from '../questionTypes.js'
 
 export default function TakeQuiz() {
   const { id } = useParams()
@@ -60,7 +61,7 @@ function Quiz({ quiz }) {
   const { id, title, questions } = quiz
   const noAnswers = () => questions.map(() => null)
 
-  const [answers, setAnswers] = useState(noAnswers) // the chosen option index per question
+  const [answers, setAnswers] = useState(noAnswers) // per question: null, the chosen option index, or a list of them for multi
   const [result, setResult] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -70,6 +71,12 @@ function Quiz({ quiz }) {
   useEffect(() => () => request.current?.abort(), [])
 
   const answeredCount = answers.filter((answer) => answer !== null).length
+
+  function toggleOption(i, option) {
+    const picked = toggleIndex(answers[i] ?? [], option)
+    // With nothing ticked the question counts as unanswered again
+    setAnswers(answers.with(i, picked.length > 0 ? picked : null))
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -104,19 +111,36 @@ function Quiz({ quiz }) {
 
       <form onSubmit={handleSubmit}>
         <fieldset disabled={submitting}>
-          {questions.map(({ question, options }, i) => (
-            <fieldset className="question" key={i}>
+          {questions.map(({ type, question, options }, i) => (
+            <fieldset
+              className="question"
+              key={i}
+              aria-describedby={type === 'multi' ? `hint-${i}` : undefined}
+            >
               <legend>
                 {i + 1}. {question}
               </legend>
+              {type === 'multi' && (
+                <p className="hint" id={`hint-${i}`}>
+                  Select all that apply
+                </p>
+              )}
               {options.map((option, j) => (
                 <label className="choice" key={j}>
-                  <input
-                    type="radio"
-                    name={`question-${i}`}
-                    checked={answers[i] === j}
-                    onChange={() => setAnswers(answers.with(i, j))}
-                  />
+                  {type === 'multi' ? (
+                    <input
+                      type="checkbox"
+                      checked={answers[i]?.includes(j) ?? false}
+                      onChange={() => toggleOption(i, j)}
+                    />
+                  ) : (
+                    <input
+                      type="radio"
+                      name={`question-${i}`}
+                      checked={answers[i] === j}
+                      onChange={() => setAnswers(answers.with(i, j))}
+                    />
+                  )}
                   {option}
                 </label>
               ))}
@@ -141,6 +165,18 @@ function Quiz({ quiz }) {
   )
 }
 
+// Lists the text of one chosen option, or of several for a multi question
+function OptionList({ options, indexes }) {
+  if (!Array.isArray(indexes)) return <span>{options[indexes]}</span>
+  return (
+    <ul>
+      {indexes.map((index) => (
+        <li key={index}>{options[index]}</li>
+      ))}
+    </ul>
+  )
+}
+
 function Results({ quiz, answers, result, onTryAgain }) {
   return (
     <>
@@ -152,8 +188,8 @@ function Results({ quiz, answers, result, onTryAgain }) {
         </strong>
       </p>
 
-      {quiz.questions.map(({ question, options }, i) => {
-        const { correct, answerIndex, explanation } = result.results[i]
+      {quiz.questions.map(({ type, question, options }, i) => {
+        const { correct, answerIndex, answerIndexes, explanation } = result.results[i]
         return (
           <section className="question" key={i}>
             <h2>
@@ -162,10 +198,16 @@ function Results({ quiz, answers, result, onTryAgain }) {
             <p className={correct ? 'verdict correct' : 'verdict wrong'}>
               {correct ? '✓ Correct' : '✗ Wrong'}
             </p>
-            {!correct && <p>Your answer: {options[answers[i]]}</p>}
-            <p>
-              Right answer: <strong>{options[answerIndex]}</strong>
-            </p>
+            {!correct && (
+              <div className="answer">
+                {type === 'multi' ? 'Your answers: ' : 'Your answer: '}
+                <OptionList options={options} indexes={answers[i]} />
+              </div>
+            )}
+            <div className="answer right">
+              {type === 'multi' ? 'Right answers: ' : 'Right answer: '}
+              <OptionList options={options} indexes={answerIndexes ?? answerIndex} />
+            </div>
             <p>{explanation}</p>
           </section>
         )
