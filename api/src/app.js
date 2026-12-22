@@ -1,4 +1,5 @@
 import express from "express";
+import generateRouter from "./routes/generate.js";
 
 const app = express();
 
@@ -7,6 +8,8 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/api/health", (req, res) => {
   res.json({ ok: true });
 });
+
+app.use("/api/generate", generateRouter);
 
 // Any /api request that no route above has answered
 app.use("/api", (req, res) => {
