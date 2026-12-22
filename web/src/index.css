@@ -246,3 +246,90 @@ input[type='radio'] {
   border-radius: 8px;
   background: #f0fdf4;
 }
+
+/* Take quiz page */
+fieldset.question legend,
+.question > h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* A floated legend sits inside the card instead of on its border */
+fieldset.question legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.choice {
+  display: flex;
+  clear: both;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: 6px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.choice:hover {
+  background: #f3f4f6;
+}
+
+.choice input {
+  margin: 0;
+}
+
+.question,
+.quiz-list {
+  overflow-wrap: anywhere;
+}
+
+.score {
+  font-size: 1.25rem;
+}
+
+.score strong {
+  font-size: 2rem;
+}
+
+.question p {
+  margin: 0.5rem 0 0;
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.verdict.correct {
+  color: #166534;
+}
+
+.verdict.wrong {
+  color: #991b1b;
+}
+
+/* Quiz list */
+.quiz-list {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-list li {
+  padding: 1rem 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.quiz-list a {
+  display: block;
+  font-weight: 600;
+}
+
+.quiz-list span {
+  color: var(--muted);
+}
