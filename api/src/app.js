@@ -1,5 +1,6 @@
 import express from "express";
 import generateRouter from "./routes/generate.js";
+import quizzesRouter from "./routes/quizzes.js";
 
 const app = express();
 
@@ -10,6 +11,7 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/generate", generateRouter);
+app.use("/api/quizzes", quizzesRouter);
 
 // Any /api request that no route above has answered
 app.use("/api", (req, res) => {

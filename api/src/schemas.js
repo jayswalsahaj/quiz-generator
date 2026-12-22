@@ -36,3 +36,17 @@ export const questionSchema = z.object({
   answerIndex: z.int().min(0).max(3),
   explanation: z.string().trim().min(1),
 });
+
+export const createQuizSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  // null is allowed because /api/generate returns null for pasted text
+  sourceUrl: z.preprocess(
+    blankToUndefined,
+    z.url({ protocol: /^https?$/, error: "must be a valid http or https link" }).nullish(),
+  ),
+  questions: z.array(questionSchema).min(1).max(50),
+});
+
+export const submitSchema = z.object({
+  answers: z.array(z.int().min(0).max(3)),
+});
