@@ -1,20 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-
-async function requestQuiz(body, signal) {
-  const response = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
-
-  // The API always answers in JSON. Anything else means the request never reached it
-  const data = await response.json().catch(() => null)
-  if (!data) throw new Error('Could not reach the API. Is it running on port 4000?')
-  if (!response.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.')
-  return data
-}
+import { postJson } from '../api.js'
 
 export default function Create() {
   const [tab, setTab] = useState('url')
@@ -44,7 +30,8 @@ export default function Create() {
     try {
       // Send only the visible tab's field: the API prefers text when it gets both
       const source = tab === 'url' ? { url: url.trim() } : { text }
-      const { title, sourceUrl, questions } = await requestQuiz(
+      const { title, sourceUrl, questions } = await postJson(
+        '/api/generate',
         { ...source, count },
         controller.signal,
       )
@@ -52,8 +39,7 @@ export default function Create() {
       navigate('/review')
     } catch (err) {
       if (controller.signal.aborted) return
-      // fetch throws a TypeError when the network connection itself fails
-      setError(err instanceof TypeError ? 'Could not reach the server.' : err.message)
+      setError(err.message)
       setLoading(false)
     }
   }

@@ -180,3 +180,69 @@ fieldset:disabled {
   background: #fef2f2;
   color: #991b1b;
 }
+
+/* Review page */
+.question {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.question-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.question-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.question > label:last-child {
+  margin-bottom: 0;
+}
+
+.options {
+  margin: 0 0 1.25rem;
+}
+
+.options legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.option input {
+  margin: 0;
+}
+
+input[type='radio'] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.success {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  background: #f0fdf4;
+}
